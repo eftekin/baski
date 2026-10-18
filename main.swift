@@ -672,6 +672,24 @@ struct Panel: View {
 
 // MARK: app
 
+/// AppKit routes Command-key editing shortcuts through the main menu, even in a menu bar app.
+func makeMainMenu() -> NSMenu {
+    let menu = NSMenu()
+    let appMenu = NSMenu(title: "baski")
+    appMenu.addItem(withTitle: "Quit baski", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.addItem(withTitle: "baski", action: nil, keyEquivalent: "").submenu = appMenu
+
+    let edit = NSMenu(title: "Edit")
+    for (title, action, key) in [("Cut", #selector(NSText.cut(_:)), "x"),
+                                 ("Copy", #selector(NSText.copy(_:)), "c"),
+                                 ("Paste", #selector(NSText.paste(_:)), "v"),
+                                 ("Select All", #selector(NSText.selectAll(_:)), "a")] {
+        edit.addItem(withTitle: title, action: action, keyEquivalent: key)
+    }
+    menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+    return menu
+}
+
 final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let model = Model()
@@ -683,6 +701,7 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var fake: [String: Any] = [:]
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        NSApp.mainMenu = makeMainMenu()
         item.button?.target = self
         item.button?.action = #selector(toggle)
 
@@ -819,14 +838,19 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             fields[1].stringValue = p.serial
             fields[2].stringValue = accessCode(p.serial) ?? ""
         }
-        let stack = NSStackView(views: fields)
-        stack.orientation = .vertical
-        stack.frame = NSRect(x: 0, y: 0, width: 240, height: 88)
+        // Empty text fields have almost no intrinsic width in an NSStackView.
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 88))
+        for (index, field) in fields.enumerated() {
+            field.frame = NSRect(x: 0, y: (2 - index) * 32, width: 240, height: 24)
+            accessory.addSubview(field)
+            if index < fields.count - 1 { field.nextKeyView = fields[index + 1] }
+        }
         let a = NSAlert()
         a.messageText = "Add Printer"
         a.informativeText = "All three are on the printer screen: Settings → Network (IP, access code) and Settings → Device (serial)."
-        a.accessoryView = stack
+        a.accessoryView = accessory
         a.addButton(withTitle: "Save"); a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = fields[0]
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let v = fields.map { $0.stringValue.trimmingCharacters(in: .whitespaces) }
