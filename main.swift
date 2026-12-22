@@ -121,6 +121,8 @@ final class MQTT {
             case .ready:
                 self.send(self.connectPacket(user: "bblp", pass: code))
                 self.receive(c)
+            case .waiting:
+                c.cancel()
             case .failed, .cancelled:
                 self.lost()
             default: break

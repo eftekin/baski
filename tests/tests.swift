@@ -61,6 +61,16 @@ func runTests() {
     drainMain()
     check(reports.count == 2, "mqtt: multi-byte remaining length")
 
+    // mqtt: nothing listens on localhost, so the attempt must end as offline and schedule a retry
+    defaults.register(defaults: ["code.TEST": "x"])
+    let offline = MQTT()
+    var states: [Bool] = []
+    offline.onState = { states.append($0) }
+    offline.connect(ip: "127.0.0.1", serial: "TEST")
+    let deadline = Date().addingTimeInterval(5)
+    while states.isEmpty, Date() < deadline { drainMain() }
+    check(states == [false], "mqtt: unreachable printer is reported as dropped (got \(states))")
+
     print(failures == 0 ? "all passed" : "\(failures) failed")
     exit(failures == 0 ? 0 : 1)
 }
