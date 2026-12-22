@@ -432,7 +432,7 @@ final class Camera {
                 }
                 // several pictures can arrive in one read; keep going so the view never falls behind
                 guard let next = stride(from: i + 2, to: b.count - 1, by: 1).first(where: { b[$0] == 0xFF && b[$0 + 1] == 0xD8 }) else {
-                    pending = Data(); return
+                    pending = b.last == 0xFF ? Data([0xFF]) : Data(); return
                 }
                 start = next; i = next + 2
                 continue
