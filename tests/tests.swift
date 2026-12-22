@@ -42,6 +42,13 @@ func runTests() {
     jcam.feed(third.suffix(from: third.count / 2))
     check(jcam.frames == 3, "jpeg: picture split across reads (got \(jcam.frames))")
 
+    // jpeg: a read that ends one byte into the next picture
+    let pair = jpeg(0.2) + jpeg(0.8)
+    let cut = jpeg(0.2).count + 1
+    jcam.feed(pair.prefix(cut))
+    jcam.feed(pair.suffix(from: cut))
+    check(jcam.frames == 5, "jpeg: read ends inside a start marker (got \(jcam.frames))")
+
     // mqtt: a publish split over two reads, after two malformed packets
     let mqtt = MQTT()
     var reports: [[String: Any]] = []
